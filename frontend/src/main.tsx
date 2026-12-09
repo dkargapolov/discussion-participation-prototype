@@ -9,9 +9,11 @@ type DiscussionSummary = { id: number; title: string; topic: string }
 type GroupDetails = { id: number; name: string; students: Student[]; discussions: DiscussionSummary[] }
 type Utterance = { id: number; student_id: number; student_name: string; text: string; sequence_no: number }
 type Discussion = { id: number; title: string; topic: string; group: { id: number; name: string }; students: Student[]; utterances: Utterance[] }
-type Score = { key: string; name: string; score: number; weight: number; explanation: string }
+type TranscriptImportResult = { imported_count: number; discussion: Discussion }
+type Score = { key: string; name: string; score: number; weight: number; explanation: string; evidence_utterance_ids?: number[] }
 type StudentResult = { student_id: number; student_name: string; overall_score: number | null; scores: Score[] }
-type Results = { discussion_id: number; discussion_title: string; students: StudentResult[] }
+type AnalysisMethod = 'heuristic' | 'llm'
+type Results = { discussion_id: number; discussion_title: string; method: AnalysisMethod; model: string | null; students: StudentResult[] }
 
 function Login({ onSuccess }: { onSuccess: () => void }) {
   const [username, setUsername] = useState('teacher')
@@ -49,81 +51,208 @@ function ScoreBar({ score }: { score: number }) {
   return <div className="scorebar"><div style={{ width: `${score}%` }} /></div>
 }
 
+function EvidenceLinks({ utterances }: { utterances: Utterance[] }) {
+  if (!utterances.length) return null
+
+  return <ul className="evidence-links" aria-label="Реплики, связанные с оценкой">
+    {utterances.map(utterance => <li key={utterance.id}>
+      <a href={`#utterance-${utterance.id}`} onClick={event => {
+        const target = document.getElementById(`utterance-${utterance.id}`)
+        if (!target) return
+        event.preventDefault()
+        target.focus({ preventScroll: true })
+        target.scrollIntoView({ block: 'nearest' })
+      }}>Реплика № {utterance.sequence_no}</a>
+    </li>)}
+  </ul>
+}
+
 function DiscussionView({ id, onBack }: { id: number; onBack: () => void }) {
   const [discussion, setDiscussion] = useState<Discussion | null>(null)
   const [results, setResults] = useState<Results | null>(null)
   const [studentId, setStudentId] = useState<number | ''>('')
   const [text, setText] = useState('')
   const [error, setError] = useState('')
+  const [transcriptFile, setTranscriptFile] = useState<File | null>(null)
+  const [importedCount, setImportedCount] = useState<number | null>(null)
+  const [method, setMethod] = useState<AnalysisMethod>('heuristic')
+  const [action, setAction] = useState<'add' | 'import' | 'analyze' | 'load' | null>(null)
 
   async function load() {
-    const d = await api<Discussion>(`/api/discussions/${id}`)
+    const [d, r] = await Promise.all([
+      api<Discussion>(`/api/discussions/${id}`),
+      api<Results>(`/api/discussions/${id}/results?method=${method}`)
+    ])
     setDiscussion(d)
     if (!studentId && d.students.length) setStudentId(d.students[0].id)
-    const r = await api<Results>(`/api/discussions/${id}/results`)
-    if (r.students.some(s => s.scores.length)) setResults(r)
+    setResults(r.students.some(s => s.scores.length) ? r : null)
   }
 
   useEffect(() => { load().catch(e => setError(String(e))) }, [id])
 
   async function addUtterance(event: FormEvent) {
     event.preventDefault()
-    if (!studentId || !text.trim()) return
-    await api(`/api/discussions/${id}/utterances`, {
-      method: 'POST', body: JSON.stringify({ student_id: studentId, text })
-    })
-    setText('')
-    setResults(null)
-    await load()
-  }
-
-  async function analyze() {
+    if (action || !studentId || !text.trim()) return
+    setAction('add')
     setError('')
     try {
-      const r = await api<Results>(`/api/discussions/${id}/analyze`, { method: 'POST' })
-      setResults(r)
+      await api(`/api/discussions/${id}/utterances`, {
+        method: 'POST', body: JSON.stringify({ student_id: studentId, text })
+      })
+      setText('')
+      setResults(null)
+      await load()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Ошибка анализа')
+      setError(e instanceof Error ? e.message : 'Ошибка добавления реплики')
+    } finally {
+      setAction(null)
     }
   }
 
-  if (!discussion) return <main className="page"><button className="secondary" onClick={onBack}>← Назад</button><p>Загрузка...</p></main>
+  async function importTranscript(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (action || !transcriptFile) return
+    const form = event.currentTarget
+    setAction('import')
+    setError('')
+    setImportedCount(null)
+
+    try {
+      const contents = await transcriptFile.text()
+      const payload: unknown = JSON.parse(contents)
+      const result = await api<TranscriptImportResult>(`/api/discussions/${id}/transcript/import`, {
+        method: 'POST', body: JSON.stringify(payload)
+      })
+      setDiscussion(result.discussion)
+      setResults(null)
+      setImportedCount(result.imported_count)
+      setTranscriptFile(null)
+      form.reset()
+    } catch (e) {
+      if (e instanceof SyntaxError) {
+        setError('Не удалось прочитать JSON. Проверьте синтаксис файла.')
+      } else {
+        setError(e instanceof Error ? e.message : 'Ошибка импорта транскрипции')
+      }
+    } finally {
+      setAction(null)
+    }
+  }
+
+  async function changeMethod(nextMethod: AnalysisMethod) {
+    if (action || nextMethod === method) return
+    setMethod(nextMethod)
+    setAction('load')
+    setError('')
+    setResults(null)
+    try {
+      const saved = await api<Results>(`/api/discussions/${id}/results?method=${nextMethod}`)
+      if (saved.students.some(student => student.scores.length)) setResults(saved)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка загрузки результатов')
+    } finally {
+      setAction(null)
+    }
+  }
+
+  async function analyze() {
+    if (action) return
+    setAction('analyze')
+    setError('')
+    try {
+      const r = await api<Results>(`/api/discussions/${id}/analyze?method=${method}`, { method: 'POST' })
+      setResults(r)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Ошибка анализа')
+    } finally {
+      setAction(null)
+    }
+  }
+
+  if (!discussion) return <main className="page">
+    <button className="secondary" onClick={onBack}>← Назад</button>
+    {error ? <div className="error" role="alert">{error}</div> : <p>Загрузка...</p>}
+  </main>
+
+  const utterancesById = new Map(discussion.utterances.map(utterance => [utterance.id, utterance]))
 
   return <main className="page">
     <button className="secondary" onClick={onBack}>← Назад к группам</button>
     <div className="hero">
       <div><span className="eyebrow">{discussion.group.name}</span><h1>{discussion.title}</h1><p>{discussion.topic}</p></div>
-      <button onClick={analyze}>Выполнить анализ</button>
+      <div className="stack">
+        <label>
+          Метод анализа
+          <select
+            value={method}
+            onChange={event => changeMethod(event.target.value === 'llm' ? 'llm' : 'heuristic')}
+            disabled={action !== null}
+          >
+            <option value="heuristic">Эвристический анализатор</option>
+            <option value="llm">Языковая модель</option>
+          </select>
+        </label>
+        <button onClick={analyze} disabled={action !== null}>
+          {action === 'analyze' ? 'Выполняется анализ…' : 'Выполнить анализ'}
+        </button>
+      </div>
     </div>
-    {error && <div className="error">{error}</div>}
+    {error && <div className="error" role="alert">{error}</div>}
 
     <div className="two-cols">
       <section className="card">
         <h2>Реплики</h2>
         <div className="utterances">
-          {discussion.utterances.map(u => <article className="utterance" key={u.id}>
+          {discussion.utterances.map(u => <article className="utterance" key={u.id} id={`utterance-${u.id}`} tabIndex={-1}>
             <strong>{u.sequence_no}. {u.student_name}</strong><p>{u.text}</p>
           </article>)}
           {!discussion.utterances.length && <p className="muted">Реплик пока нет.</p>}
         </div>
         <form onSubmit={addUtterance} className="stack">
           <select value={studentId} onChange={e => setStudentId(Number(e.target.value))}>
-            {discussion.students.map(s => <option key={s.id} value={s.id}>{s.full_name}</option>)}
+            {discussion.students.map(s => <option key={s.id} value={s.id}>{s.full_name} (ID {s.id})</option>)}
           </select>
           <textarea rows={5} placeholder="Введите расшифровку реплики участника" value={text} onChange={e => setText(e.target.value)} />
-          <button type="submit">Добавить реплику</button>
+          <button type="submit" disabled={action !== null}>Добавить реплику</button>
+        </form>
+        <form className="stack compact" onSubmit={importTranscript}>
+          <label>
+            Транскрипция в формате JSON
+            <input
+              type="file"
+              accept=".json,application/json"
+              disabled={action !== null}
+              onChange={event => {
+                setTranscriptFile(event.target.files?.[0] ?? null)
+                setImportedCount(null)
+              }}
+            />
+          </label>
+          <small className="muted">
+            В массиве <code>utterances</code> укажите <code>student_id</code> из списка участников выше
+            и <code>text</code> для каждой реплики. Реплики из файла будут добавлены в конец списка.
+          </small>
+          <button className="secondary" type="submit" disabled={!transcriptFile || action !== null}>
+            {action === 'import' ? 'Импортируем…' : 'Импортировать транскрипцию'}
+          </button>
+          {importedCount !== null && <div role="status">Импортировано реплик: {importedCount}.</div>}
         </form>
       </section>
 
       <section>
         <h2>Результаты</h2>
-        {!results && <div className="card muted">После добавления реплик выполните анализ.</div>}
+        {!results && <div className="card muted">Выполните анализ выбранным методом.</div>}
+        {results?.model && <p className="muted">Языковая модель <code>{results.model}</code></p>}
         {results?.students.map(student => <article className="card result-card" key={student.student_id}>
           <div className="result-head"><h3>{student.student_name}</h3><span className="overall">{student.overall_score ?? '—'}</span></div>
           {student.scores.map(score => <div className="metric" key={score.key}>
             <div className="metric-line"><strong>{score.name}</strong><span>{score.score}</span></div>
             <ScoreBar score={score.score} />
             <small>{score.explanation}</small>
+            <EvidenceLinks utterances={(score.evidence_utterance_ids ?? []).flatMap(utteranceId => {
+              const utterance = utterancesById.get(utteranceId)
+              return utterance?.student_id === student.student_id ? [utterance] : []
+            })} />
           </div>)}
         </article>)}
       </section>

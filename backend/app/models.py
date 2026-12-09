@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -64,6 +64,7 @@ class Discussion(Base):
     results: Mapped[list[AnalysisResult]] = relationship(
         back_populates="discussion", cascade="all, delete-orphan"
     )
+    llm_analysis: Mapped[LlmAnalysis | None] = relationship(cascade="all, delete-orphan")
 
 
 class Utterance(Base):
@@ -105,3 +106,11 @@ class AnalysisResult(Base):
     explanation: Mapped[str] = mapped_column(Text, default="")
 
     discussion: Mapped[Discussion] = relationship(back_populates="results")
+
+
+class LlmAnalysis(Base):
+    __tablename__ = "llm_analyses"
+
+    discussion_id: Mapped[int] = mapped_column(ForeignKey("discussions.id", ondelete="CASCADE"), primary_key=True)
+    model: Mapped[str] = mapped_column(String(160))
+    report: Mapped[dict] = mapped_column(JSON)

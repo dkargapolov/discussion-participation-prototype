@@ -7,6 +7,8 @@ services:
       DEMO_USERNAME: ${DEMO_USERNAME:-teacher}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-demo123}
       JWT_SECRET: ${JWT_SECRET:-prototype-secret-change-me-please-1234567890}
+      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-http://ollama:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
     ports:
       - "8000:8000"
     volumes:
@@ -18,6 +20,12 @@ services:
       start_period: 5s
       retries: 5
     restart: unless-stopped
+
+  ollama:
+    image: ollama/ollama
+    profiles: [llm]
+    volumes:
+      - ollama_models:/root/.ollama
 
   frontend:
     build:
@@ -33,3 +41,4 @@ services:
 
 volumes:
   backend_data:
+  ollama_models:

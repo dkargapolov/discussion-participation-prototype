@@ -1,0 +1,273 @@
+{
+  "transcript": "transcript.json",
+  "run_type": "functional_smoke_test",
+  "runtime": "llama.cpp with Ollama-compatible local HTTP endpoint",
+  "heuristic": {
+    "discussion_id": 2,
+    "discussion_title": "Сравнение вариантов внедрения",
+    "method": "heuristic",
+    "model": null,
+    "students": [
+      {
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "overall_score": 37.9,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 44.5,
+            "weight": 1.0,
+            "explanation": "Реплик: 2; доля реплик: 33%; инициативные маркеры: 2; организационные маркеры: 0."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 24.6,
+            "weight": 1.0,
+            "explanation": "Маркеры аргументации: 0; числовые/фактические ссылки: 1; слов: 22."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 29.3,
+            "weight": 1.0,
+            "explanation": "Структурные/логические маркеры: 1; причинно-следственные маркеры: 0."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 67.7,
+            "weight": 1.0,
+            "explanation": "Реплик: 2 из 6; слов: 22 из 67."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 23.4,
+            "weight": 1.0,
+            "explanation": "Маркеры взаимодействия: 0; вопросов: 0; доля реплик: 33%."
+          }
+        ]
+      },
+      {
+        "student_id": 2,
+        "student_name": "Иван Петров",
+        "overall_score": 44.9,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 39.3,
+            "weight": 1.0,
+            "explanation": "Реплик: 2; доля реплик: 33%; инициативные маркеры: 1; организационные маркеры: 0."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 42.1,
+            "weight": 1.0,
+            "explanation": "Маркеры аргументации: 2; числовые/фактические ссылки: 0; слов: 22."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 39.1,
+            "weight": 1.0,
+            "explanation": "Структурные/логические маркеры: 1; причинно-следственные маркеры: 2."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 67.7,
+            "weight": 1.0,
+            "explanation": "Реплик: 2 из 6; слов: 22 из 67."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 36.2,
+            "weight": 1.0,
+            "explanation": "Маркеры взаимодействия: 1; вопросов: 0; доля реплик: 33%."
+          }
+        ]
+      },
+      {
+        "student_id": 3,
+        "student_name": "Мария Волкова",
+        "overall_score": 40.7,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 44.1,
+            "weight": 1.0,
+            "explanation": "Реплик: 2; доля реплик: 33%; инициативные маркеры: 0; организационные маркеры: 1."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 19.0,
+            "weight": 1.0,
+            "explanation": "Маркеры аргументации: 0; числовые/фактические ссылки: 0; слов: 23."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 38.9,
+            "weight": 1.0,
+            "explanation": "Структурные/логические маркеры: 2; причинно-следственные маркеры: 0."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 68.2,
+            "weight": 1.0,
+            "explanation": "Реплик: 2 из 6; слов: 23 из 67."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 33.3,
+            "weight": 1.0,
+            "explanation": "Маркеры взаимодействия: 0; вопросов: 1; доля реплик: 33%."
+          }
+        ]
+      }
+    ]
+  },
+  "llm": {
+    "discussion_id": 2,
+    "discussion_title": "Сравнение вариантов внедрения",
+    "method": "llm",
+    "model": "qwen2.5:3b",
+    "students": [
+      {
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "overall_score": 30.0,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Инициировал обсуждение сравнения вариантов, предложил методика проверки, но не обосновал выбор вариантов."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Обосновал выбор методики проверки, но не предложил основания для выбора вариантов."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Предложил последовательную проверку, но не связал её с выбором вариантов."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Активно участвовал в обсуждении, но не развивал свои идеи."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Задавал вопросы, но не отвечал на вопросы других."
+          }
+        ]
+      },
+      {
+        "student_id": 2,
+        "student_name": "Иван Петров",
+        "overall_score": 30.0,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Не инициировал обсуждение, но поддерживал идею предыдущего участника."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Обосновал выбор первого варианта, но не предложил основания для выбора."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Не последовательно связал идеи, не объяснил выбор вариантов."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Активно участвовал в обсуждении, но не развивал свои идеи."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Задавал вопросы, но не отвечал на вопросы других."
+          }
+        ]
+      },
+      {
+        "student_id": 3,
+        "student_name": "Мария Волкова",
+        "overall_score": 20.0,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Не инициировал обсуждение, но поддерживал идею предыдущего участника."
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Не обосновал выбор вариантов, задал вопрос о проверке."
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 0.0,
+            "weight": 1.0,
+            "explanation": "Не последовательно связал идеи, не объяснил выбор вариантов."
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Активно участвовал в обсуждении, но не развивал свои идеи."
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 50.0,
+            "weight": 1.0,
+            "explanation": "Отвечал на вопросы других, но не задавал вопросы."
+          }
+        ]
+      }
+    ]
+  }
+}

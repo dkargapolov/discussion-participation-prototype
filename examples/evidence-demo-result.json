@@ -1,0 +1,260 @@
+{
+  "runtime": "llama.cpp with Ollama-compatible local HTTP endpoint",
+  "discussion": {
+    "id": 2,
+    "title": "Критерии оценивания учебного проекта",
+    "topic": "Выбор критериев для демонстрации проекта",
+    "group": {
+      "id": 1,
+      "name": "М3О-101Б-25"
+    },
+    "students": [
+      {
+        "id": 1,
+        "full_name": "Анна Смирнова"
+      },
+      {
+        "id": 2,
+        "full_name": "Иван Петров"
+      },
+      {
+        "id": 3,
+        "full_name": "Мария Волкова"
+      }
+    ],
+    "utterances": [
+      {
+        "id": 7,
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "text": "Предлагаю сначала определить критерии, а потом проверить их на одном примере.",
+        "sequence_no": 1
+      },
+      {
+        "id": 8,
+        "student_id": 2,
+        "student_name": "Иван Петров",
+        "text": "Для основных функций нужен общий сценарий. Например, в прошлом проекте интерфейс выглядел готовым, хотя данные после перезапуска терялись.",
+        "sequence_no": 2
+      },
+      {
+        "id": 9,
+        "student_id": 3,
+        "student_name": "Мария Волкова",
+        "text": "Да, согласен.",
+        "sequence_no": 3
+      },
+      {
+        "id": 10,
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "text": "Давайте разделим проверку. Я составлю сценарий, а ты проверишь, сохраняются ли данные.",
+        "sequence_no": 4
+      },
+      {
+        "id": 11,
+        "student_id": 2,
+        "student_name": "Иван Петров",
+        "text": "Я проверю сохранение. Можно ли добавить случай, когда у пользователя нет доступа к группе?",
+        "sequence_no": 5
+      },
+      {
+        "id": 12,
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "text": "Добавим. Подведём итог: проверяем основной сценарий, сохранение и права доступа.",
+        "sequence_no": 6
+      },
+      {
+        "id": 13,
+        "student_id": 3,
+        "student_name": "Мария Волкова",
+        "text": "Хорошо.",
+        "sequence_no": 7
+      }
+    ]
+  },
+  "analysis": {
+    "discussion_id": 2,
+    "discussion_title": "Критерии оценивания учебного проекта",
+    "method": "llm",
+    "model": "qwen2.5:3b",
+    "students": [
+      {
+        "student_id": 1,
+        "student_name": "Анна Смирнова",
+        "overall_score": 100,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 1 инициировал обсуждение и предложил сначала определить критерии, а потом проверить их на примере.",
+            "evidence_utterance_ids": [
+              7
+            ]
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 1 выдвинул инициативу разделить проверку и предложил составить сценарий, а проверить его на соответствие критериям участник 2.",
+            "evidence_utterance_ids": [
+              10
+            ]
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 1 последовательно связал предложенные критерии и объяснил, как они будут проверены.",
+            "evidence_utterance_ids": [
+              12
+            ]
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 1 активно участвовал в обсуждении, выдвинул инициативу и обосновал её.",
+            "evidence_utterance_ids": [
+              7,
+              10,
+              12
+            ]
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 1 задавал вопросы и подводил итоги обсуждения.",
+            "evidence_utterance_ids": [
+              10,
+              12
+            ]
+          }
+        ]
+      },
+      {
+        "student_id": 2,
+        "student_name": "Иван Петров",
+        "overall_score": 100,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 2 инициировал обсуждение, предложив общий сценарий для основных функций.",
+            "evidence_utterance_ids": [
+              8
+            ]
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 2 формулировал тезис и обосновывал его.",
+            "evidence_utterance_ids": [
+              8
+            ]
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 2 последовательно связывал предложенные критерии и объяснял их.",
+            "evidence_utterance_ids": [
+              8
+            ]
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 2 активно участвовал в обсуждении, выдвинул инициативу и обосновал её.",
+            "evidence_utterance_ids": [
+              8
+            ]
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 2 задавал вопросы и подводил итоги обсуждения.",
+            "evidence_utterance_ids": [
+              8,
+              11
+            ]
+          }
+        ]
+      },
+      {
+        "student_id": 3,
+        "student_name": "Мария Волкова",
+        "overall_score": 100,
+        "scores": [
+          {
+            "key": "leadership",
+            "name": "Лидерство",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 3 подтвердил предложение участника 1.",
+            "evidence_utterance_ids": [
+              9
+            ]
+          },
+          {
+            "key": "argumentation",
+            "name": "Аргументированность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 3 подтвердил предложение участника 1.",
+            "evidence_utterance_ids": [
+              9
+            ]
+          },
+          {
+            "key": "logic",
+            "name": "Логичность",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 3 подтвердил предложение участника 1.",
+            "evidence_utterance_ids": [
+              9
+            ]
+          },
+          {
+            "key": "engagement",
+            "name": "Вовлечённость",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 3 подтвердил предложение участника 1.",
+            "evidence_utterance_ids": [
+              9
+            ]
+          },
+          {
+            "key": "interaction",
+            "name": "Взаимодействие",
+            "score": 100,
+            "weight": 1,
+            "explanation": "Участник 3 подтвердил предложение участника 1.",
+            "evidence_utterance_ids": [
+              9
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}

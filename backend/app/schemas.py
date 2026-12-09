@@ -1,4 +1,6 @@
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, StringConstraints
 
 
 class LoginRequest(BaseModel):
@@ -29,6 +31,15 @@ class DiscussionCreate(BaseModel):
 class UtteranceCreate(BaseModel):
     student_id: int
     text: str = Field(min_length=1)
+
+
+class TranscriptUtterance(UtteranceCreate):
+    student_id: int = Field(strict=True, gt=0)
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
+
+
+class TranscriptImport(BaseModel):
+    utterances: list[TranscriptUtterance] = Field(min_length=1)
 
 
 class CriterionUpdate(BaseModel):

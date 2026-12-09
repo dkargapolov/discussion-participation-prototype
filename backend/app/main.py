@@ -1,17 +1,28 @@
 from __future__ import annotations
 
 from collections import defaultdict
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import delete, func, select
+from sqlalchemy import delete, func, select, update
 from sqlalchemy.orm import Session
 
-from .analyzer import HeuristicParticipationAnalyzer, UtteranceData
+from .analyzer import CriterionScore, HeuristicParticipationAnalyzer, UtteranceData
 from .auth import authenticate, create_token, require_user
 from .database import Base, SessionLocal, engine, get_db
-from .models import AnalysisResult, Criterion, Discussion, Group, GroupMember, Student, Utterance
-from .schemas import CriterionUpdate, DiscussionCreate, GroupCreate, LoginRequest, StudentCreate, TokenResponse, UtteranceCreate
+from .llm import LlmInvalidOutput, LlmReport, LlmUnavailable, OllamaParticipationAnalyzer
+from .models import AnalysisResult, Criterion, Discussion, Group, GroupMember, LlmAnalysis, Student, Utterance
+from .schemas import (
+    CriterionUpdate,
+    DiscussionCreate,
+    GroupCreate,
+    LoginRequest,
+    StudentCreate,
+    TokenResponse,
+    TranscriptImport,
+    UtteranceCreate,
+)
 
 app = FastAPI(title="Participation Assessment Prototype", version="0.1.0")
 app.add_middleware(
@@ -29,6 +40,9 @@ DEFAULT_CRITERIA = [
     ("engagement", "Вовлечённость", "Интенсивность участия в обсуждении.", 1.0),
     ("interaction", "Взаимодействие", "Реакция на других участников и поддержка диалога.", 1.0),
 ]
+
+
+AnalysisMethod = Literal["heuristic", "llm"]
 
 
 def seed_criteria() -> None:
@@ -168,11 +182,33 @@ def get_discussion(discussion_id: int, db: Session = Depends(get_db)):
     }
 
 
-@app.post("/api/discussions/{discussion_id}/utterances", dependencies=[Depends(require_user)])
-def add_utterance(discussion_id: int, payload: UtteranceCreate, db: Session = Depends(get_db)):
+def lock_discussion(db: Session, discussion_id: int) -> Discussion:
+    # Take a write lock before reading the discussion so SQLite also serializes writers.
+    db.execute(
+        update(Discussion)
+        .where(Discussion.id == discussion_id)
+        .values(group_id=Discussion.group_id)
+    )
     discussion = db.get(Discussion, discussion_id)
     if not discussion:
         raise HTTPException(status_code=404, detail="Discussion not found")
+    return discussion
+
+
+def last_utterance_sequence(db: Session, discussion_id: int) -> int:
+    return db.scalar(
+        select(func.max(Utterance.sequence_no)).where(Utterance.discussion_id == discussion_id)
+    ) or 0
+
+
+def invalidate_results(db: Session, discussion_id: int) -> None:
+    db.execute(delete(AnalysisResult).where(AnalysisResult.discussion_id == discussion_id))
+    db.execute(delete(LlmAnalysis).where(LlmAnalysis.discussion_id == discussion_id))
+
+
+@app.post("/api/discussions/{discussion_id}/utterances", dependencies=[Depends(require_user)])
+def add_utterance(discussion_id: int, payload: UtteranceCreate, db: Session = Depends(get_db)):
+    discussion = lock_discussion(db, discussion_id)
     valid_student = db.scalar(
         select(GroupMember).where(
             GroupMember.group_id == discussion.group_id,
@@ -181,35 +217,103 @@ def add_utterance(discussion_id: int, payload: UtteranceCreate, db: Session = De
     )
     if not valid_student:
         raise HTTPException(status_code=400, detail="Student is not a member of this group")
-    max_sequence = db.scalar(
-        select(func.max(Utterance.sequence_no)).where(Utterance.discussion_id == discussion_id)
-    ) or 0
     utterance = Utterance(
         discussion_id=discussion_id,
         student_id=payload.student_id,
         text=payload.text,
-        sequence_no=max_sequence + 1,
+        sequence_no=last_utterance_sequence(db, discussion_id) + 1,
     )
     db.add(utterance)
+    invalidate_results(db, discussion_id)
     db.commit()
     db.refresh(utterance)
     return {"id": utterance.id, "student_id": utterance.student_id, "text": utterance.text, "sequence_no": utterance.sequence_no}
 
 
-@app.post("/api/discussions/{discussion_id}/analyze", dependencies=[Depends(require_user)])
-def analyze_discussion(discussion_id: int, db: Session = Depends(get_db)):
+@app.post("/api/discussions/{discussion_id}/transcript/import", dependencies=[Depends(require_user)])
+def import_transcript(discussion_id: int, payload: TranscriptImport, db: Session = Depends(get_db)):
+    discussion = lock_discussion(db, discussion_id)
+    member_ids = {member.student_id for member in discussion.group.memberships}
+    for position, utterance in enumerate(payload.utterances, start=1):
+        if utterance.student_id not in member_ids:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Участник с ID {utterance.student_id} (реплика № {position}) не входит в группу.",
+            )
+
+    next_sequence = last_utterance_sequence(db, discussion_id) + 1
+    db.add_all(
+        [
+            Utterance(
+                discussion_id=discussion_id,
+                student_id=utterance.student_id,
+                text=utterance.text,
+                sequence_no=sequence,
+            )
+            for sequence, utterance in enumerate(payload.utterances, start=next_sequence)
+        ]
+    )
+    invalidate_results(db, discussion_id)
+    db.flush()
+    updated_discussion = get_discussion(discussion_id, db)
+    db.commit()
+    return {"imported_count": len(payload.utterances), "discussion": updated_discussion}
+
+
+def analysis_utterances(db: Session, discussion_id: int) -> list[UtteranceData]:
+    rows = db.scalars(
+        select(Utterance).where(Utterance.discussion_id == discussion_id).order_by(Utterance.sequence_no, Utterance.id)
+    ).all()
+    return [UtteranceData(student_id=row.student_id, text=row.text, utterance_id=row.id) for row in rows]
+
+
+def analyze_with_llm(db: Session, discussion_id: int) -> dict:
     discussion = db.get(Discussion, discussion_id)
     if not discussion:
         raise HTTPException(status_code=404, detail="Discussion not found")
+    title, topic = discussion.title, discussion.topic
+    utterances = analysis_utterances(db, discussion_id)
+    if not utterances:
+        raise HTTPException(status_code=400, detail="Добавьте реплики перед анализом.")
+    db.rollback()
 
-    utterances = db.scalars(
-        select(Utterance).where(Utterance.discussion_id == discussion_id).order_by(Utterance.sequence_no, Utterance.id)
-    ).all()
+    analyzer = OllamaParticipationAnalyzer()
+    try:
+        report = analyzer.analyze(title, topic, utterances)
+    except LlmUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except LlmInvalidOutput as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    discussion = lock_discussion(db, discussion_id)
+    if (discussion.title, discussion.topic) != (title, topic) or analysis_utterances(db, discussion_id) != utterances:
+        raise HTTPException(status_code=409, detail="Дискуссия изменилась во время анализа. Запустите расчёт повторно.")
+
+    stored = db.get(LlmAnalysis, discussion_id)
+    if stored is None:
+        stored = LlmAnalysis(discussion_id=discussion_id)
+        db.add(stored)
+    stored.model = analyzer.model
+    stored.report = report.model_dump(mode="json")
+    db.flush()
+    result = get_results(discussion_id, db, "llm")
+    db.commit()
+    return result
+
+
+@app.post("/api/discussions/{discussion_id}/analyze", dependencies=[Depends(require_user)])
+def analyze_discussion(
+    discussion_id: int, db: Session = Depends(get_db), method: AnalysisMethod = "heuristic",
+):
+    if method == "llm":
+        return analyze_with_llm(db, discussion_id)
+
+    lock_discussion(db, discussion_id)
+    utterances = analysis_utterances(db, discussion_id)
     if not utterances:
         raise HTTPException(status_code=400, detail="Add utterances before analysis")
 
-    analyzer = HeuristicParticipationAnalyzer()
-    raw = analyzer.analyze([UtteranceData(student_id=u.student_id, text=u.text) for u in utterances])
+    raw = HeuristicParticipationAnalyzer().analyze(utterances)
 
     db.execute(delete(AnalysisResult).where(AnalysisResult.discussion_id == discussion_id))
     active_keys = set(db.scalars(select(Criterion.key).where(Criterion.active.is_(True))).all())
@@ -226,36 +330,52 @@ def analyze_discussion(discussion_id: int, db: Session = Depends(get_db)):
                     explanation=value.explanation,
                 )
             )
+    db.flush()
+    result = get_results(discussion_id, db)
     db.commit()
-    return get_results(discussion_id, db)
+    return result
 
 
 @app.get("/api/discussions/{discussion_id}/results", dependencies=[Depends(require_user)])
-def get_results(discussion_id: int, db: Session = Depends(get_db)):
+def get_results(
+    discussion_id: int, db: Session = Depends(get_db), method: AnalysisMethod = "heuristic",
+):
     discussion = db.get(Discussion, discussion_id)
     if not discussion:
         raise HTTPException(status_code=404, detail="Discussion not found")
 
     criteria = db.scalars(select(Criterion).where(Criterion.active.is_(True)).order_by(Criterion.id)).all()
     criteria_by_key = {c.key: c for c in criteria}
-    results = db.scalars(
-        select(AnalysisResult).where(AnalysisResult.discussion_id == discussion_id)
-    ).all()
     students = {m.student.id: m.student for m in discussion.group.memberships}
 
-    grouped: dict[int, list[AnalysisResult]] = defaultdict(list)
-    for item in results:
-        grouped[item.student_id].append(item)
+    model = None
+    grouped: dict[int, dict[str, CriterionScore]] = defaultdict(dict)
+    if method == "llm":
+        stored = db.get(LlmAnalysis, discussion_id)
+        if stored:
+            model = stored.model
+            report = LlmReport.model_validate(stored.report)
+            for participant in report.participants:
+                grouped[participant.student_id] = {
+                    key: CriterionScore(value.score, value.explanation, tuple(value.evidence_utterance_ids))
+                    for key, value in participant.scores
+                }
+    else:
+        results = db.scalars(
+            select(AnalysisResult).where(AnalysisResult.discussion_id == discussion_id)
+        ).all()
+        for item in results:
+            grouped[item.student_id][item.criterion_key] = CriterionScore(item.score, item.explanation)
 
     response_students = []
     for student_id, student in students.items():
-        items = grouped.get(student_id, [])
+        items = grouped.get(student_id, {})
         weighted_sum = 0.0
         weight_sum = 0.0
         score_items = []
-        for item in items:
-            criterion = criteria_by_key.get(item.criterion_key)
-            if not criterion:
+        for key, criterion in criteria_by_key.items():
+            item = items.get(key)
+            if item is None:
                 continue
             weighted_sum += item.score * criterion.weight
             weight_sum += criterion.weight
@@ -266,6 +386,7 @@ def get_results(discussion_id: int, db: Session = Depends(get_db)):
                     "score": item.score,
                     "weight": criterion.weight,
                     "explanation": item.explanation,
+                    "evidence_utterance_ids": list(item.evidence_utterance_ids),
                 }
             )
         overall = round(weighted_sum / weight_sum, 1) if weight_sum else None
@@ -281,6 +402,8 @@ def get_results(discussion_id: int, db: Session = Depends(get_db)):
     return {
         "discussion_id": discussion.id,
         "discussion_title": discussion.title,
+        "method": method,
+        "model": model,
         "students": response_students,
     }
 

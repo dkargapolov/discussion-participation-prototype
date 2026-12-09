@@ -10,12 +10,14 @@ from dataclasses import dataclass
 class UtteranceData:
     student_id: int
     text: str
+    utterance_id: int | None = None
 
 
 @dataclass(frozen=True)
 class CriterionScore:
     score: float
     explanation: str
+    evidence_utterance_ids: tuple[int, ...] = ()
 
 
 class HeuristicParticipationAnalyzer:
